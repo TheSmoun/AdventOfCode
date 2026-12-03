@@ -1,4 +1,7 @@
-﻿Console.WriteLine("GO");
+﻿using System.Collections;
+using System.Drawing;
+
+Console.WriteLine("GO");
 
 #if DEBUG
 var lines = File.ReadAllLines("input.txt");
@@ -31,8 +34,9 @@ foreach (var tree in trees)
         if (trees.Contains(tree with { X = x }))
         {
             var diffX = x - tree.X;
+            
             if (trees.Contains(tree with { Y = tree.Y + diffX }) &&
-                trees.Contains(new Vec2(X: tree.X + diffX, Y: tree.Y + diffX)))
+                trees.Contains(new Vec2(tree.X + diffX, tree.Y + diffX)))
             {
                 part1++;
             }
@@ -42,4 +46,49 @@ foreach (var tree in trees)
 
 Console.WriteLine($"Part 1: {part1}");
 
-internal readonly record struct Vec2(int X, int Y);
+var rects = new HashSet<Rect>();
+
+foreach (var tree in trees)
+{
+    for (var y = tree.Y; y < size; y++)
+    {
+        for (var x = tree.X; x < size; x++)
+        {
+            if (tree.X == x && tree.Y == y)
+                continue;
+            
+            if (trees.Contains(new Vec2(x, y)))
+            {
+                var diffX = x - tree.X;
+                var diffY = y - tree.Y;
+                
+                if (trees.Contains(new Vec2(tree.X - diffY, tree.Y + diffX)) &&
+                    trees.Contains(new Vec2(x - diffY, y + diffX)))
+                {
+                    var vertices = new SortedSet<Vec2>
+                    {
+                        tree,
+                        new(x, y),
+                        new(tree.X - diffY, tree.Y + diffX),
+                        new(x - diffY, y + diffX)
+                    }.ToArray();
+                    
+                    rects.Add(new Rect(vertices[0], vertices[3]));
+                }
+            }
+        }
+    }
+}
+
+Console.WriteLine($"Part 2: {rects.Count}");
+
+internal readonly record struct Rect(Vec2 TopLeft, Vec2 BottomRight);
+internal readonly record struct Vec2(int X, int Y) : IComparable<Vec2>
+{
+    public int CompareTo(Vec2 other)
+    {
+        var xComparison = X.CompareTo(other.X);
+        if (xComparison != 0) return xComparison;
+        return Y.CompareTo(other.Y);
+    }
+}
