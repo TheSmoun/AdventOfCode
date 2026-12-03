@@ -1,7 +1,4 @@
-﻿using System.Collections;
-using System.Drawing;
-
-Console.WriteLine("GO");
+﻿Console.WriteLine("GO");
 
 #if DEBUG
 var lines = File.ReadAllLines("input.txt");
