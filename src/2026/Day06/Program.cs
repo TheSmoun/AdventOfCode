@@ -7,46 +7,6 @@ var lines = File.ReadAllLines("input.txt");
     var lines = reader.ReadToEnd().TrimEnd('\n').Split('\n');
 #endif
 
-/*
-var lights1 = new Dictionary<int, HashSet<int>>();
-
-foreach (var line in lines)
-{
-    var parts = line.Split('-');
-    var lightId = int.Parse(parts[0]);
-    var connectedLights = parts[1].Split(',').Select(int.Parse).ToHashSet();
-    
-    if (!lights1.TryAdd(lightId, connectedLights))
-    {
-        lights1[lightId].UnionWith(connectedLights);
-    }
-
-    var sourceConnection = new HashSet<int> { lightId };
-    foreach (var connectedLightId in connectedLights)
-    {
-        if (!lights1.TryAdd(connectedLightId, [.. sourceConnection]))
-        {
-            lights1[connectedLightId].UnionWith(sourceConnection);
-        }
-    }
-}
-
-while (lights1.Count > 1)
-{
-    var lightsToRemove = lights1.Where(l => l.Value.Count < 4).Select(l => l.Key).ToList();
-    foreach (var light in lightsToRemove)
-    {
-        foreach (var connectedLightId in lights1.Where(l => l.Value.Contains(light)))
-        {
-            connectedLightId.Value.Remove(light);
-        }
-        lights1.Remove(light);
-    }
-}
-
-Console.WriteLine($"Part 1: {lights1.First().Key}");
-*/
-
 var lights = new Dictionary<int, Light>();
 
 foreach (var line in lines)
@@ -70,13 +30,13 @@ foreach (var line in lines)
         }
     }
     
-    if (!lights.ContainsKey(lightId))
+    if (!lights.TryGetValue(lightId, out var value))
     {
         lights.Add(lightId, new Light(lightId, connectedLights));
     }
     else
     {
-        lights[lightId].ConnectedLights.UnionWith(connectedLights);
+        value.ConnectedLights.UnionWith(connectedLights);
     }
 
     var light = lights[lightId];
@@ -146,69 +106,23 @@ while (queue.Count > 0)
     grid[light.X, light.Y] = light;
 }
 
-// PrintGrid();
-
 Console.WriteLine($"Part 1: {grid[width / 2, width / 2]!.Id}");
 
 var sourceP1 = lights[1].Position;
 var sourceP2 = lights[2].Position;
 var sourceP3 = lights[3].Position;
-var source = new Mat2x2(sourceP2 - sourceP1, sourceP3 - sourceP1);
+var source = new Mat2X2(sourceP2 - sourceP1, sourceP3 - sourceP1);
 
 var targetP1 = new Vec2(47, 30);
 var targetP2 = new Vec2(29, 59);
 var targetP3 = new Vec2(56, 35);
-var target = new Mat2x2(targetP2 - targetP1, targetP3 - targetP1);
+var target = new Mat2X2(targetP2 - targetP1, targetP3 - targetP1);
 
 var a = target * source.Invert();
 var t = targetP1 - a * sourceP1;
 
 var part2 = a * lights[2026].Position + t;
 Console.WriteLine($"Part 2: {part2.X},{part2.Y}");
-
-/*
-return;
-
-void PrintGrid()
-{
-    Console.WriteLine(Environment.NewLine + Environment.NewLine + Environment.NewLine);
-    
-    for (var x = 0; x < width; x++)
-    {
-        var sb = new StringBuilder();
-        
-        for (var y = 0; y < width; y++)
-        {
-            var light = grid[x, y];
-            sb.Append(light?.Id.ToString().PadLeft(4) ?? "    ");
-
-            if (y < width - 1)
-            {
-                sb.Append("--");
-            }
-        }
-        
-        Console.WriteLine(sb);
-
-        if (x < width - 1)
-        {
-            sb = new StringBuilder();
-
-            for (var y = 0; y < width; y++)
-            {
-                sb.Append(" || ");
-
-                if (y < width - 1)
-                {
-                    sb.Append("  ");
-                }
-            }
-        
-            Console.WriteLine(sb);
-        }
-    }
-}
-*/
 
 internal class Light(int id, HashSet<Light> connectedLights) : IEquatable<Light>
 {
@@ -217,7 +131,7 @@ internal class Light(int id, HashSet<Light> connectedLights) : IEquatable<Light>
     public int Y { get; set; } = -1;
     public HashSet<Light> ConnectedLights { get; } = connectedLights;
     
-    public Vec2 Position => new Vec2(X, Y);
+    public Vec2 Position => new(X, Y);
     
     public override int GetHashCode()
     {
@@ -245,14 +159,8 @@ internal class Light(int id, HashSet<Light> connectedLights) : IEquatable<Light>
     }
 }
 
-internal record struct Vec2(double X, double Y)
+internal readonly record struct Vec2(double X, double Y)
 {
-    public Vec2 Normalized()
-    {
-        var length = Length();
-        return new Vec2(X / length, Y / length);
-    }
-    
     public static Vec2 operator +(Vec2 left, Vec2 right)
     {
         return new Vec2(left.X + right.X, left.Y + right.Y);
@@ -263,37 +171,31 @@ internal record struct Vec2(double X, double Y)
         return new Vec2(left.X - right.X, left.Y - right.Y);
     }
     
-    public double Length() => Math.Sqrt(X * X + Y * Y);
-    
-    public double Dot(Vec2 other) => X * other.X + Y * other.Y;
-    
-    public double Cross(Vec2 other) => X * other.Y - Y * other.X;
-    
     public override string ToString() => $"({X},{Y})";
 }
 
-internal record struct Mat2x2(double A, double B, double C, double D)
+internal readonly record struct Mat2X2(double A, double B, double C, double D)
 {
-    public Mat2x2(Vec2 a, Vec2 b) : this(a.X, b.X, a.Y, b.Y) { }
+    public Mat2X2(Vec2 a, Vec2 b) : this(a.X, b.X, a.Y, b.Y) { }
     
-    public static Vec2 operator *(Mat2x2 mat, Vec2 vec)
+    public static Vec2 operator *(Mat2X2 mat, Vec2 vec)
     {
         return new Vec2(mat.A * vec.X + mat.B * vec.Y, mat.C * vec.X + mat.D * vec.Y);
     }
     
-    public static Mat2x2 operator *(Mat2x2 left, Mat2x2 right)
+    public static Mat2X2 operator *(Mat2X2 left, Mat2X2 right)
     {
-        return new Mat2x2(left.A * right.A + left.B * right.C, left.A * right.B + left.B * right.D,
+        return new Mat2X2(left.A * right.A + left.B * right.C, left.A * right.B + left.B * right.D,
             left.C * right.A + left.D * right.C, left.C * right.B + left.D * right.D);
     }
     
-    public static Mat2x2 operator *(double d, Mat2x2 mat)
+    public static Mat2X2 operator *(double d, Mat2X2 mat)
     {
-        return new Mat2x2(d * mat.A, d * mat.B, d * mat.C, d * mat.D);
+        return new Mat2X2(d * mat.A, d * mat.B, d * mat.C, d * mat.D);
     }
 
-    public Mat2x2 Invert()
+    public Mat2X2 Invert()
     {
-        return 1 / (A * D - B * C) * new Mat2x2(D, -B, -C, A);
+        return 1 / (A * D - B * C) * new Mat2X2(D, -B, -C, A);
     }
 }
