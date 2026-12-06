@@ -15,36 +15,11 @@ foreach (var line in lines)
     var lightId = int.Parse(parts[0]);
     var connectedLightIds = parts[1].Split(',').Select(int.Parse).ToList();
 
-    var connectedLights = new HashSet<Light>();
+    var light = lights.GetOrAdd(lightId, new Light(lightId));
     foreach (var connectedLightId in connectedLightIds)
     {
-        if (lights.TryGetValue(connectedLightId, out var connectedLight))
-        {
-            connectedLights.Add(connectedLight);
-        }
-        else
-        {
-            connectedLight = new Light(connectedLightId, []);
-            lights.Add(connectedLightId, connectedLight);
-            connectedLights.Add(connectedLight);
-        }
-    }
-    
-    if (!lights.TryGetValue(lightId, out var value))
-    {
-        lights.Add(lightId, new Light(lightId, connectedLights));
-    }
-    else
-    {
-        value.ConnectedLights.UnionWith(connectedLights);
-    }
-
-    var light = lights[lightId];
-
-    foreach (var connectedLightId in connectedLightIds)
-    {
-        var connectedLight = lights[connectedLightId];
-        connectedLight.ConnectedLights.Add(light);
+        light.ConnectedLights.Add(lights.GetOrAdd(connectedLightId, new Light(connectedLightId)));
+        lights[connectedLightId].ConnectedLights.Add(light);
     }
 }
 
@@ -122,14 +97,15 @@ var a = target * source.Invert();
 var t = targetP1 - a * sourceP1;
 
 var part2 = a * lights[2026].Position + t;
-Console.WriteLine($"Part 2: {part2.X},{part2.Y}");
 
-internal class Light(int id, HashSet<Light> connectedLights) : IEquatable<Light>
+Console.WriteLine($"Part 2: {part2}");
+
+internal class Light(int id) : IEquatable<Light>
 {
     public int Id { get; } = id;
     public int X { get; set; } = -1;
     public int Y { get; set; } = -1;
-    public HashSet<Light> ConnectedLights { get; } = connectedLights;
+    public HashSet<Light> ConnectedLights { get; } = [];
     
     public Vec2 Position => new(X, Y);
     
@@ -171,7 +147,7 @@ internal readonly record struct Vec2(double X, double Y)
         return new Vec2(left.X - right.X, left.Y - right.Y);
     }
     
-    public override string ToString() => $"({X},{Y})";
+    public override string ToString() => $"{X},{Y}";
 }
 
 internal readonly record struct Mat2X2(double A, double B, double C, double D)
@@ -197,5 +173,17 @@ internal readonly record struct Mat2X2(double A, double B, double C, double D)
     public Mat2X2 Invert()
     {
         return 1 / (A * D - B * C) * new Mat2X2(D, -B, -C, A);
+    }
+}
+
+internal static class DictionaryExtensions
+{
+    public static TValue GetOrAdd<TKey, TValue>(this IDictionary<TKey, TValue> dictionary, TKey key, TValue value)
+    {
+        if (dictionary.TryGetValue(key, out var val))
+            return val;
+        
+        dictionary.Add(key, value);
+        return value;
     }
 }
