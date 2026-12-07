@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Text.RegularExpressions;
+using Microsoft.Z3;
 
 var fixedNodePattern = Utils.FixedNodePattern();
 var offsetNodePattern = Utils.OffsetNodePattern();
@@ -101,28 +102,94 @@ var shovelNode = nodes["SHOVEL"];
 
 Console.WriteLine($"Part 1: {shovelNode.X},{shovelNode.Y}");
 
-var x = 0;
-var y = 0;
+var context = new Context();
+var solver = context.MkSolver();
 
-var knownNodes = nodes.Values.Where(n => n.HasKnownCoordinates).ToList();
+var variables = new Dictionary<string, (ArithExpr X, ArithExpr Y)>();
 
-foreach (var node in knownNodes)
+foreach (var line in lines)
 {
-    var nodeX = node.X;
-    var nodeY = node.Y;
-
-    if (knownNodes.Any(n => n.X == nodeX - 1 && n.Y == nodeY - 1)
-        && knownNodes.Any(n => n.X == nodeX + 1 && n.Y == nodeY - 1)
-        && knownNodes.Any(n => n.X == nodeX - 1 && n.Y == nodeY + 1)
-        && knownNodes.Any(n => n.X == nodeX + 1 && n.Y == nodeY + 1))
+    var match = fixedNodePattern.Match(line);
+    if (match.Success)
     {
-        x = nodeX;
-        y = nodeY;
-        break;
+        var name = match.Groups["name"].Value;
+        var x = int.Parse(match.Groups["x"].Value);
+        var y = int.Parse(match.Groups["y"].Value);
+        
+        var node = GetOrCreateVariable(name);
+        solver.Assert(context.MkEq(node.X, CreateConstant(x)));
+        solver.Assert(context.MkEq(node.Y, CreateConstant(y)));
+        
+        continue;
     }
+    
+    match = offsetNodePattern.Match(line);
+    if (match.Success)
+    {
+        var name = match.Groups["name"].Value;
+        var reference = match.Groups["reference"].Value;
+        var xOffset = int.Parse(match.Groups["xOffset"].Value);
+        var yOffset = int.Parse(match.Groups["yOffset"].Value);
+        
+        var node = GetOrCreateVariable(name);
+        var referenceNode = GetOrCreateVariable(reference);
+        
+        solver.Assert(context.MkEq(node.X, referenceNode.X + CreateConstant(xOffset)));
+        solver.Assert(context.MkEq(node.Y, referenceNode.Y + CreateConstant(yOffset)));
+
+        continue;
+    }
+    
+    match = betweenNodePattern.Match(line);
+    if (match.Success)
+    {
+        var name = match.Groups["name"].Value;
+        var left = match.Groups["left"].Value;
+        var right = match.Groups["right"].Value;
+        
+        var node = GetOrCreateVariable(name);
+        var leftNode = GetOrCreateVariable(left);
+        var rightNode = GetOrCreateVariable(right);
+        
+        solver.Assert(context.MkEq(node.X, leftNode.X + (rightNode.X - leftNode.X) / 2));
+        solver.Assert(context.MkEq(node.Y, leftNode.Y + (rightNode.Y - leftNode.Y) / 2));
+    }
+    
+    throw new  UnreachableException($"Could not match line: {line}");
 }
 
-Console.WriteLine($"Part 2: {x},{y}");
+if (solver.Check() != Status.SATISFIABLE)
+{
+    throw new UnreachableException($"Unreachable code: {solver.Check()}");
+}
+
+var model = solver.Model;
+var target = GetOrCreateVariable("X");
+
+Console.WriteLine($"Part 2: {ToInt(target.X)},{ToInt(target.Y)}");
+
+return;
+
+(ArithExpr X, ArithExpr Y) GetOrCreateVariable(string name)
+{
+    if (variables.TryGetValue(name, out var value))
+        return value;
+
+    var x = context.MkRealConst($"{name}_x");
+    var y = context.MkRealConst($"{name}_y");
+    variables.Add(name, (x, y));
+    return (x, y);
+}
+
+ArithExpr CreateConstant(int value) => context.MkReal(value);
+
+int ToInt(ArithExpr expr)
+{
+    if (model.Eval(expr, true) is not RatNum value)
+        throw new UnreachableException($"Unreachable code: {expr}");
+
+    return (int)(value.Numerator.Int64 / value.Denominator.Int64);
+}
 
 internal sealed class Node(string name)
 {
