@@ -127,13 +127,4 @@ internal static partial class Utils
     
     [GeneratedRegex("^(?<name>[A-Z]+) is between (?<left>[A-Z]+) and (?<right>[A-Z]+)$")]
     public static partial Regex BetweenNodePattern();
-    
-    public static TValue GetOrAdd<TKey, TValue>(this IDictionary<TKey, TValue> dictionary, TKey key, TValue value)
-    {
-        if (dictionary.TryGetValue(key, out var val))
-            return val;
-        
-        dictionary.Add(key, value);
-        return value;
-    }
 }
