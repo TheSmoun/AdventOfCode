@@ -64,6 +64,7 @@
     <Project Path="src/2026/Day08/Day08.csproj" />
     <Project Path="src/2026/Day09/Day09.csproj" />
     <Project Path="src/2026/Day11/Day11.csproj" />
+    <Project Path="src/2026/Day12/Day12.csproj" />
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/InputTest/InputTest.csproj" />
